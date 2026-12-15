@@ -1,0 +1,20 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Season extends Model
+{
+    protected $fillable = ['name', 'starts_at', 'ends_at'];
+
+    protected $casts = [
+        'starts_at' => 'datetime',
+        'ends_at' => 'datetime',
+    ];
+
+    public function scores()
+    {
+        return $this->hasMany(Score::class);
+    }
+}

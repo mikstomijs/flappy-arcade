@@ -1,0 +1,141 @@
+﻿<!DOCTYPE html>
+<html>
+<body style="margin: 0; overflow: hidden; background: #222; display: flex; justify-content: center; align-items: center; height: 100vh;">
+
+<canvas id="game" width="400" height="500" style="background: #70c5ce;"></canvas>
+
+<div style="position: fixed; top: 10px; right: 10px; width: 220px; color: #eee; font: 13px sans-serif; background: rgba(0,0,0,.55); padding: 10px; border-radius: 8px;">
+  <input id="nameInput" maxlength="25" placeholder="pseidonīms" autocomplete="off"
+         style="width: 100%; box-sizing: border-box; padding: 6px; margin-bottom: 6px; border: 0; border-radius: 6px;">
+  <div id="info" style="min-height: 18px; margin-bottom: 8px;"></div>
+  <div style="opacity: .7; margin-bottom: 4px;">Šī sezona</div>
+  <ol id="board" style="margin: 0; padding-left: 18px;"></ol>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let birdY = 200, velocity = 0;
+let pipeX = 400, gapY = 150, gapHeight = 130, score = 0;
+let dead = false;
+
+function flap() {
+  if (dead) { restart(); return; }
+  velocity = -5;
+}
+window.addEventListener("keydown", (e) => { if (!(e.target instanceof HTMLInputElement)) flap(); });
+window.addEventListener("mousedown", flap);
+
+function restart() {
+  dead = false;
+  birdY = 200;
+  velocity = 0;
+  pipeX = 400;
+  score = 0;
+  info.textContent = "";
+  update();
+}
+
+function reset() {
+  dead = true;
+  info.textContent = "Game Over! Score: " + score + " — spied, lai sāktu no jauna";
+  saveScore();
+}
+
+function update() {
+  if (dead) return;
+  ctx.clearRect(0, 0, 400, 500);
+
+
+  velocity += 0.18;
+  birdY += velocity;
+
+
+  pipeX -= 3;
+  if (pipeX < -50) {
+    pipeX = 400;
+    gapY = Math.random() * 250 + 50;
+    score++;
+  }
+
+
+  if (birdY < 0 || birdY + 25 > 500 ||
+     (pipeX < 85 && pipeX + 50 > 60 && (birdY < gapY || birdY + 25 > gapY + gapHeight))) {
+    reset();
+  }
+
+
+  ctx.fillStyle = "yellow"; ctx.fillRect(60, birdY, 25, 25);
+  ctx.fillStyle = "green";
+  ctx.fillRect(pipeX, 0, 50, gapY); // Top pipe
+  ctx.fillRect(pipeX, gapY + gapHeight, 50, 500); // Bottom pipe
+  ctx.fillStyle = "#fff"; ctx.font = "20px sans-serif"; ctx.fillText("Score: " + score, 15, 30);
+
+  requestAnimationFrame(update);
+}
+
+update();
+
+  
+const API = "http://127.0.0.1:8000/api";
+const info = document.getElementById("info");
+const nameInput = document.getElementById("nameInput");
+let playerId = JSON.parse(localStorage.getItem("flappy.player") || "null");
+
+async function ensurePlayer() {
+  if (playerId) return;
+  const name = nameInput.value.trim();
+  if (!name) throw new Error("Ievadi pseidonīmu");
+  const r = await fetch(API + "/players", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name })
+  });
+  if (!r.ok) throw new Error("Pseidonīmu neizdevās saglabāt");
+  const p = await r.json();
+  playerId = p.id;
+  localStorage.setItem("flappy.player", JSON.stringify(playerId));
+}
+
+async function saveScore() {
+  const saved = score;
+  try {
+    await ensurePlayer();
+    let r = await fetch(API + "/scores", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId, score: saved })
+    });
+    if (r.status === 422) { // vecais id vairs nav DB (piem., DB iztīrīta)
+      playerId = null;
+      localStorage.removeItem("flappy.player");
+      await ensurePlayer();
+      r = await fetch(API + "/scores", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId, score: saved })
+      });
+    }
+    const s = await r.json();
+    if (!r.ok) throw new Error("serveris neatgrieza rezultātu");
+    info.textContent = "Saglabāts: " + saved + " (" + s.rank + ". vieta sezonā)";
+    loadBoard();
+  } catch (e) {
+    info.textContent = "Nav saglabāts: " + e.message;
+  }
+}
+
+async function loadBoard() {
+
+    const r = await fetch(API + "/leaderboard?scope=season&limit=10");
+    const d = await r.json();
+    const ol = document.getElementById("board");
+    ol.replaceChildren();
+    for (const x of d.rows) {
+      const li = document.createElement("li");
+      li.textContent = x.name + " — " + x.score;
+      ol.append(li);
+    }
+
+}
+loadBoard();
+</script>
+</body>
+</html>

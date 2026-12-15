@@ -1,0 +1,14 @@
+﻿{
+  "name": "flappy",
+  "version": "1.0.0",
+  "description": "Flappy spēle ar Laravel API (flappy-api): spēlētāji, sezonas, līderu saraksti",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
