@@ -1,7 +1,7 @@
 ﻿{
   "name": "flappy",
   "version": "1.0.0",
-  "description": "Flappy spēle ar Laravel API (flappy-api): spēlētāji, sezonas, līderu saraksti",
+  "description": "Flappy",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

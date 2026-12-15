@@ -31,9 +31,10 @@ class GameController extends Controller
     {
         $v = $request->validate([
             'scope' => 'nullable|in:season,all',
+            'seasonId' => 'nullable|integer|exists:seasons,id',
             'limit' => 'nullable|integer|min:1|max:50',
         ]);
-        $season = $this->openSeason();
+        $season = isset($v['seasonId']) ? Season::find($v['seasonId']) : $this->openSeason();
 
         $rows = Score::with('player:id,name', 'season:id,name')
             ->when(($v['scope'] ?? 'season') === 'season', fn ($q) => $q->where('season_id', $season->id))
@@ -53,13 +54,13 @@ class GameController extends Controller
     public function storeScore(Request $request)
     {
         $data = $request->validate([
-            'playerId' => 'required|integer|exists:players,id',
             'score' => 'required|integer|min:0|max:1000000',
         ]);
         $season = $this->openSeason();
+        $player = $request->user('sanctum') ?? abort(401, 'Nepieciešams pieteikties.');
 
         $score = Score::create([
-            'player_id' => $data['playerId'],
+            'player_id' => $player->id,
             'season_id' => $season->id,
             'score' => $data['score'],
             'played_at' => now(),
@@ -75,7 +76,7 @@ class GameController extends Controller
             'score' => $score->score,
             'rank' => $rank,
             'best' => (int) Score::where('season_id', $season->id)
-                ->where('player_id', $data['playerId'])->max('score'),
+                ->where('player_id', $player->id)->max('score'),
         ];
     }
 
